@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Outreach Settings</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      width: 380px;
+      margin: 0;
+      padding: 16px;
+      color: #1e293b;
+      background-color: #f8fafc;
+      box-sizing: border-box;
+    }
+    h2 {
+      margin-top: 0;
+      font-size: 16px;
+      font-weight: 700;
+      color: #0f172a;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .badge {
+      background: #0284c7;
+      color: white;
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      text-transform: uppercase;
+    }
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      margin-top: 10px;
+      margin-bottom: 4px;
+      color: #334155;
+    }
+    input, select, textarea {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 12px;
+      background: #fff;
+    }
+    textarea {
+      resize: vertical;
+      min-height: 90px;
+      font-family: inherit;
+    }
+    .hint {
+      font-size: 11px;
+      color: #64748b;
+      margin-top: 2px;
+    }
+    button {
+      margin-top: 14px;
+      width: 100%;
+      padding: 10px;
+      background-color: #0a66c2;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+    button:hover {
+      background-color: #004182;
+    }
+    .status {
+      margin-top: 8px;
+      font-size: 12px;
+      text-align: center;
+      color: #16a34a;
+      min-height: 16px;
+    }
+    .divider {
+      margin: 12px 0;
+      border-top: 1px solid #e2e8f0;
+    }
+  </style>
+</head>
+<body>
+  <h2><span>⚡ Recruiter AI Outreach</span> <span class="badge">v1.0</span></h2>
+
+  <label for="provider">AI Provider</label>
+  <select id="provider">
+    <option value="gemini">Google Gemini (Recommended - Free Tier)</option>
+    <option value="openai">OpenAI (GPT-4o-mini)</option>
+  </select>
+
+  <label for="apiKey">API Key</label>
+  <input type="password" id="apiKey" placeholder="Enter Gemini or OpenAI API Key" />
+  <div class="hint">Stored locally in your browser storage only.</div>
+
+  <div class="divider"></div>
+
+  <label for="targetRole">Target Job Title / Roles</label>
+  <input type="text" id="targetRole" placeholder="e.g. Senior Backend Engineer / Full Stack" />
+
+  <label for="resumeSummary">Your Resume & Key Achievements</label>
+  <textarea id="resumeSummary" placeholder="Paste your resume summary, tech stack, and 2-3 standout metrics (e.g. '5+ yrs Python/Go, scaled payments service to 2M req/sec at Stripe, cut AWS costs by 28%')."></textarea>
+  <div class="hint">The AI uses this to hook the recruiter with relevant experience.</div>
+
+  <label for="portfolioLink">Portfolio / GitHub / Resume Link (Optional)</label>
+  <input type="text" id="portfolioLink" placeholder="e.g. https://github.com/yourhandle or Google Drive link" />
+
+  <button id="saveBtn">Save Settings</button>
+  <div class="status" id="status"></div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
