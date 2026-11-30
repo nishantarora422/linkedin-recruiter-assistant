@@ -214,8 +214,8 @@ Guidelines:
       const data = await res.json();
       return data.choices[0].message.content.trim();
     } else {
-      // Default to Google Gemini (e.g., gemini-1.5-flash / gemini-2.0-flash)
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${settings.apiKey}`;
+      // Default to Google Gemini (using gemini-3.8-flash)
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${settings.apiKey}`;
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
