@@ -37,11 +37,11 @@ async function handleAIGeneration({ systemPrompt, settings }) {
       const data = await res.json();
       return data.choices[0].message.content.trim();
     } else {
-      // Google Gemini - try primary and fallback models
+      // Google Gemini - try models in order of newest API availability
       const modelsToTry = [
+        'gemini-3.8-flash',
         'gemini-2.0-flash',
-        'gemini-1.5-flash',
-        'gemini-2.5-flash'
+        'gemini-1.5-flash'
       ];
 
       let lastError = null;
@@ -67,12 +67,8 @@ async function handleAIGeneration({ systemPrompt, settings }) {
             const errorData = await res.json().catch(() => ({}));
             const msg = errorData.error?.message || `HTTP ${res.status}`;
             lastError = new Error(`${model}: ${msg}`);
-            // If it's 404 (not found) or 400 (unsupported), try next model in loop
-            if (res.status === 404 || msg.includes('not found') || msg.includes('not supported') || msg.includes('no longer available')) {
-              continue;
-            } else {
-              throw lastError;
-            }
+            // Fall through to next model if unavailable or deprecated
+            continue;
           }
         } catch (err) {
           if (err.name === 'AbortError') throw new Error('Request timed out after 25s.');
