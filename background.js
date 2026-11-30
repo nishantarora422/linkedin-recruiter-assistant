@@ -9,7 +9,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 
 async function handleAIGeneration({ systemPrompt, settings }) {
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 30000); // 30s timeout
+  const timeoutId = setTimeout(() => controller.abort(), 35000);
 
   try {
     if (settings.provider === 'openai') {
@@ -37,41 +37,36 @@ async function handleAIGeneration({ systemPrompt, settings }) {
       const data = await res.json();
       return data.choices[0].message.content.trim();
     } else {
-      // 1. First dynamically fetch the available models for this specific API key
-      let targetModel = null;
-      try {
-        const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${settings.apiKey}`, {
-          signal: controller.signal
-        });
-        if (listRes.ok) {
-          const listData = await listRes.json();
-          const models = (listData.models || []).filter(m => 
-            m.supportedGenerationMethods && m.supportedGenerationMethods.includes('generateContent')
-          );
-          
-          // Find the best flash model available for this key
-          const preferred = models.find(m => m.name.includes('flash') && !m.name.includes('vision'));
-          if (preferred) {
-            targetModel = preferred.name.replace(/^models\//, '');
-          } else if (models.length > 0) {
-            targetModel = models[0].name.replace(/^models\//, '');
-          }
-        }
-      } catch (listErr) {
-        console.warn('Could not query ListModels, falling back to defaults:', listErr);
+      // 1. Fetch available models with details
+      let listUrl = `https://generativelanguage.googleapis.com/v1beta/models?key=${settings.apiKey}`;
+      let listRes = await fetch(listUrl, { signal: controller.signal });
+      
+      let models = [];
+      if (listRes.ok) {
+        const listData = await listRes.json();
+        models = (listData.models || [])
+          .filter(m => m.supportedGenerationMethods && m.supportedGenerationMethods.includes('generateContent'))
+          .map(m => m.name.replace(/^models\//, ''));
+      } else {
+        const errJson = await listRes.json().catch(() => ({}));
+        throw new Error(`Google API Key check failed (${listRes.status}): ${errJson.error?.message || 'Invalid API key or unauthorized'}`);
       }
 
-      // Candidate models list with dynamic targetModel at the front
-      const candidates = [
-        targetModel,
-        'gemini-2.0-flash-exp',
-        'gemini-2.0-flash',
-        'gemini-1.5-flash-latest',
-        'gemini-1.5-pro'
-      ].filter(Boolean);
+      if (models.length === 0) {
+        throw new Error('No models supporting generateContent found for your Gemini API key.');
+      }
+
+      // Sort models: prioritize flash models, then any text generation model
+      models.sort((a, b) => {
+        const aFlash = a.includes('flash');
+        const bFlash = b.includes('flash');
+        if (aFlash && !bFlash) return -1;
+        if (!aFlash && bFlash) return 1;
+        return 0;
+      });
 
       let lastError = null;
-      for (const model of candidates) {
+      for (const model of models) {
         try {
           const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${settings.apiKey}`;
           const res = await fetch(url, {
@@ -91,17 +86,16 @@ async function handleAIGeneration({ systemPrompt, settings }) {
             }
           } else {
             const errorData = await res.json().catch(() => ({}));
-            const msg = errorData.error?.message || `HTTP ${res.status}`;
-            lastError = new Error(`${model}: ${msg}`);
-            continue; // try next candidate
+            lastError = new Error(`${model}: ${errorData.error?.message || res.status}`);
+            continue;
           }
         } catch (err) {
-          if (err.name === 'AbortError') throw new Error('Request timed out after 30s.');
+          if (err.name === 'AbortError') throw new Error('Request timed out.');
           lastError = err;
         }
       }
 
-      throw lastError || new Error('Could not find a supported Gemini model for this API key.');
+      throw lastError || new Error('All available models failed to generate content.');
     }
   } finally {
     clearTimeout(timeoutId);
