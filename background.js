@@ -9,7 +9,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 
 async function handleAIGeneration({ systemPrompt, settings }) {
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 25000); // 25s timeout
+  const timeoutId = setTimeout(() => controller.abort(), 30000); // 30s timeout
 
   try {
     if (settings.provider === 'openai') {
@@ -37,15 +37,41 @@ async function handleAIGeneration({ systemPrompt, settings }) {
       const data = await res.json();
       return data.choices[0].message.content.trim();
     } else {
-      // Google Gemini - try models in order of newest API availability
-      const modelsToTry = [
-        'gemini-3.8-flash',
+      // 1. First dynamically fetch the available models for this specific API key
+      let targetModel = null;
+      try {
+        const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${settings.apiKey}`, {
+          signal: controller.signal
+        });
+        if (listRes.ok) {
+          const listData = await listRes.json();
+          const models = (listData.models || []).filter(m => 
+            m.supportedGenerationMethods && m.supportedGenerationMethods.includes('generateContent')
+          );
+          
+          // Find the best flash model available for this key
+          const preferred = models.find(m => m.name.includes('flash') && !m.name.includes('vision'));
+          if (preferred) {
+            targetModel = preferred.name.replace(/^models\//, '');
+          } else if (models.length > 0) {
+            targetModel = models[0].name.replace(/^models\//, '');
+          }
+        }
+      } catch (listErr) {
+        console.warn('Could not query ListModels, falling back to defaults:', listErr);
+      }
+
+      // Candidate models list with dynamic targetModel at the front
+      const candidates = [
+        targetModel,
+        'gemini-2.0-flash-exp',
         'gemini-2.0-flash',
-        'gemini-1.5-flash'
-      ];
+        'gemini-1.5-flash-latest',
+        'gemini-1.5-pro'
+      ].filter(Boolean);
 
       let lastError = null;
-      for (const model of modelsToTry) {
+      for (const model of candidates) {
         try {
           const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${settings.apiKey}`;
           const res = await fetch(url, {
@@ -67,15 +93,15 @@ async function handleAIGeneration({ systemPrompt, settings }) {
             const errorData = await res.json().catch(() => ({}));
             const msg = errorData.error?.message || `HTTP ${res.status}`;
             lastError = new Error(`${model}: ${msg}`);
-            // Fall through to next model if unavailable or deprecated
-            continue;
+            continue; // try next candidate
           }
         } catch (err) {
-          if (err.name === 'AbortError') throw new Error('Request timed out after 25s.');
+          if (err.name === 'AbortError') throw new Error('Request timed out after 30s.');
           lastError = err;
         }
       }
-      throw lastError || new Error('Failed to generate with available Gemini models.');
+
+      throw lastError || new Error('Could not find a supported Gemini model for this API key.');
     }
   } finally {
     clearTimeout(timeoutId);
