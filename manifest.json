@@ -16,6 +16,9 @@
     "default_popup": "popup.html",
     "default_title": "Recruiter Outreach Assistant"
   },
+  "background": {
+    "service_worker": "background.js"
+  },
   "content_scripts": [
     {
       "matches": ["https://*.linkedin.com/*"],

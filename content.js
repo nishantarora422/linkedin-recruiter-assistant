@@ -191,46 +191,24 @@ Guidelines:
 5. End with a low-pressure call-to-action (e.g. "Open to sending my resume over if your team is exploring candidates?").
 6. Output ONLY the message text. No meta-commentary, markdown ticks, or subject lines unless inmail.`;
 
-    if (settings.provider === 'openai') {
-      const res = await fetch('https://api.openai.com/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${settings.apiKey}`
+    return new Promise((resolve, reject) => {
+      chrome.runtime.sendMessage(
+        {
+          action: 'GENERATE_AI',
+          payload: { systemPrompt, settings }
         },
-        body: JSON.stringify({
-          model: 'gpt-4o-mini',
-          messages: [
-            { role: 'system', content: 'You are an expert outreach assistant.' },
-            { role: 'user', content: systemPrompt }
-          ],
-          temperature: 0.7
-        })
-      });
-      if (!res.ok) {
-        const errorData = await res.json().catch(() => ({}));
-        throw new Error(errorData.error?.message || `OpenAI returned status ${res.status}`);
-      }
-      const data = await res.json();
-      return data.choices[0].message.content.trim();
-    } else {
-      // Default to Google Gemini (using gemini-3.8-flash)
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${settings.apiKey}`;
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: systemPrompt }] }],
-          generationConfig: { temperature: 0.7 }
-        })
-      });
-      if (!res.ok) {
-        const errorData = await res.json().catch(() => ({}));
-        throw new Error(errorData.error?.message || `Gemini returned status ${res.status}`);
-      }
-      const data = await res.json();
-      return data.candidates[0].content.parts[0].text.trim();
-    }
+        (response) => {
+          if (chrome.runtime.lastError) {
+            return reject(new Error(chrome.runtime.lastError.message));
+          }
+          if (response && response.success) {
+            resolve(response.data);
+          } else {
+            reject(new Error(response?.error || 'Unknown error occurred while contacting AI service.'));
+          }
+        }
+      );
+    });
   }
 
   function handleCopy() {
